@@ -1,0 +1,180 @@
+trigger:
+  branches:
+    include:
+      - main
+
+variables:
+  # IMPORTANT: Param files use `using './main.sub.bicep'` (subscription-scope wrapper)
+  # so the pipeline MUST deploy at subscription scope.
+  templateFile: "infra/main.sub.bicep"
+  devParams: "@infra/main.dev.bicepparam"
+  devLocation: "eastus2"
+
+stages:
+  - stage: Dev_Validate_All_Phases
+    displayName: DEV - Validate all phases
+    jobs:
+      - job: Validate_Phase_1
+        displayName: Validate Phase 1
+        steps:
+          - checkout: self
+          - task: AzureCLI@2
+            displayName: Validate Phase 1
+            inputs:
+              azureSubscription: "SERVICE_CONNECTION_NAME"
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                set -e
+                az deployment sub validate \
+                  --location $(devLocation) \
+                  --template-file $(templateFile) \
+                  --parameters $(devParams) \
+                  --parameters enablePhase1=true enablePhase2=false enablePhase3=false enablePhase4=false
+
+      - job: Validate_Phase_2
+        displayName: Validate Phase 2
+        dependsOn: Validate_Phase_1
+        condition: succeeded()
+        steps:
+          - checkout: self
+          - task: AzureCLI@2
+            displayName: Validate Phase 2
+            inputs:
+              azureSubscription: "SERVICE_CONNECTION_NAME"
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                set -e
+                az deployment sub validate \
+                  --location $(devLocation) \
+                  --template-file $(templateFile) \
+                  --parameters $(devParams) \
+                  --parameters enablePhase1=true enablePhase2=true enablePhase3=false enablePhase4=false
+
+      - job: Validate_Phase_3
+        displayName: Validate Phase 3
+        dependsOn: Validate_Phase_2
+        condition: succeeded()
+        steps:
+          - checkout: self
+          - task: AzureCLI@2
+            displayName: Validate Phase 3
+            inputs:
+              azureSubscription: "SERVICE_CONNECTION_NAME"
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                set -e
+                az deployment sub validate \
+                  --location $(devLocation) \
+                  --template-file $(templateFile) \
+                  --parameters $(devParams) \
+                  --parameters enablePhase1=true enablePhase2=true enablePhase3=true enablePhase4=false
+
+      - job: Validate_Phase_4
+        displayName: Validate Phase 4
+        dependsOn: Validate_Phase_3
+        condition: succeeded()
+        steps:
+          - checkout: self
+          - task: AzureCLI@2
+            displayName: Validate Phase 4
+            inputs:
+              azureSubscription: "SERVICE_CONNECTION_NAME"
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                set -e
+                az deployment sub validate \
+                  --location $(devLocation) \
+                  --template-file $(templateFile) \
+                  --parameters $(devParams) \
+                  --parameters enablePhase1=true enablePhase2=true enablePhase3=true enablePhase4=true
+
+  - stage: Dev_Deploy_Phase_By_Phase
+    displayName: DEV - Deploy phases one by one
+    dependsOn: Dev_Validate_All_Phases
+    condition: succeeded()
+    jobs:
+      - job: Deploy_Phase_1
+        displayName: Deploy Phase 1
+        steps:
+          - checkout: self
+          - task: AzureCLI@2
+            displayName: Deploy Phase 1
+            inputs:
+              azureSubscription: "SERVICE_CONNECTION_NAME"
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                set -e
+                az deployment sub create \
+                  --name "gct-dev-phase1-$(Build.BuildId)" \
+                  --location $(devLocation) \
+                  --template-file $(templateFile) \
+                  --parameters $(devParams) \
+                  --parameters enablePhase1=true enablePhase2=false enablePhase3=false enablePhase4=false
+
+      - job: Deploy_Phase_2
+        displayName: Deploy Phase 2
+        dependsOn: Deploy_Phase_1
+        condition: succeeded()
+        steps:
+          - checkout: self
+          - task: AzureCLI@2
+            displayName: Deploy Phase 2
+            inputs:
+              azureSubscription: "SERVICE_CONNECTION_NAME"
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                set -e
+                az deployment sub create \
+                  --name "gct-dev-phase2-$(Build.BuildId)" \
+                  --location $(devLocation) \
+                  --template-file $(templateFile) \
+                  --parameters $(devParams) \
+                  --parameters enablePhase1=true enablePhase2=true enablePhase3=false enablePhase4=false
+
+      - job: Deploy_Phase_3
+        displayName: Deploy Phase 3
+        dependsOn: Deploy_Phase_2
+        condition: succeeded()
+        steps:
+          - checkout: self
+          - task: AzureCLI@2
+            displayName: Deploy Phase 3
+            inputs:
+              azureSubscription: "SERVICE_CONNECTION_NAME"
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                set -e
+                az deployment sub create \
+                  --name "gct-dev-phase3-$(Build.BuildId)" \
+                  --location $(devLocation) \
+                  --template-file $(templateFile) \
+                  --parameters $(devParams) \
+                  --parameters enablePhase1=true enablePhase2=true enablePhase3=true enablePhase4=false
+
+      - job: Deploy_Phase_4
+        displayName: Deploy Phase 4
+        dependsOn: Deploy_Phase_3
+        condition: succeeded()
+        steps:
+          - checkout: self
+          - task: AzureCLI@2
+            displayName: Deploy Phase 4
+            inputs:
+              azureSubscription: "SERVICE_CONNECTION_NAME"
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                set -e
+                az deployment sub create \
+                  --name "gct-dev-phase4-$(Build.BuildId)" \
+                  --location $(devLocation) \
+                  --template-file $(templateFile) \
+                  --parameters $(devParams) \
+                  --parameters enablePhase1=true enablePhase2=true enablePhase3=true enablePhase4=true
