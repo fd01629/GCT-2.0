@@ -70,7 +70,7 @@ param uamiComputePrincipalId string
 // These names are kept deterministic. If your org prefers passing names via params,
 // update the naming here and in main.bicep.
 var sqlServerName = toLower('sql-gct-${environment}-${take(uniq, 8)}')
-var uniq = uniqueString(subscription().id, resourceGroup().id, environment)
+var uniq = uniqueString(subscription().id, resourceGroup().id, environment, 'v2')
 
 // Global-uniqueness friendly names
 var keyVaultName = toLower('kvgct${environment}${uniq}')
